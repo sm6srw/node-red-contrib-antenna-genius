@@ -168,4 +168,20 @@ describe("antenna-genius-activate-antenna Node", () => {
             done();
         });
     });
+
+    it("should provide for invalid topic input", (done) => {
+        helper.load(nodes, flow, () => {
+            let n2 = helper.getNode("n2");
+            n2.server.info = { name: "Name" };
+            n2.receive({ payload: true, topic: "1;4\r\nsub antenna" });
+            expect(
+                n2.status.calledOnceWithExactly({
+                    fill: "red",
+                    shape: "ring",
+                    text: "invalid topic",
+                })
+            ).toBeTruthy();
+            done();
+        });
+    });
 });

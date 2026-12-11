@@ -323,5 +323,15 @@ describe("antenna-genius-server Node (v4)", () => {
             await new Promise((resolve) => setTimeout(resolve, 100));
             expect(testServer.getReceived()).toContain("port set 1 rxant=4 txant=4");
         });
+
+        it("rejects malformed and out-of-range activation topics", async () => {
+            const n1 = await connectNode();
+            expect(n1.activate("1;4\r\nsub antenna")).toBe(false);
+            expect(n1.activate("3;4")).toBe(false);
+            expect(n1.activate("1;9")).toBe(false);
+            expect(n1.activate("01;4")).toBe(false);
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            expect(testServer.getReceived().filter((c) => c.startsWith("port set"))).toEqual([]);
+        });
     });
 });

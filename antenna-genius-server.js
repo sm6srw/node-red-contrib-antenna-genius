@@ -299,15 +299,45 @@ module.exports = (RED) => {
         }
 
         activate(topic) {
+            if (typeof topic !== "string") {
+                this.warn("Invalid activation topic.");
+                return false;
+            }
+
+            const match = /^([1-9][0-9]*);(0|[1-9][0-9]*)$/.exec(topic);
+            if (!match) {
+                this.warn("Invalid activation topic.");
+                return false;
+            }
+
+            const port = Number(match[1]);
+            const antenna = Number(match[2]);
+            if (!Number.isSafeInteger(port) || !Number.isSafeInteger(antenna)) {
+                this.warn("Invalid activation topic.");
+                return false;
+            }
+
+            const maxPort = this.apiVersion === 4
+                ? (this.info.ports || 2)
+                : 2;
+            const maxAntenna = this.apiVersion === 4
+                ? (this.info.antennas || 8)
+                : (this.status.stackReach ? this.status.stackReach * 8 : 8);
+
+            if (port < 1 || port > maxPort || antenna > maxAntenna) {
+                this.warn("Activation topic is outside the device ranges.");
+                return false;
+            }
+
             if (this.apiVersion === 4 && this._v4) {
-                const [port, antenna] = topic.split(";");
                 this._v4
                     .sendCommand(`port set ${port} rxant=${antenna} txant=${antenna}`)
-                    .catch(() => {});
+                    .catch((err) => this.warn("Failed to activate antenna: " + err.message));
             } else {
                 const command = Utils.encode(0, 0, 415, 0, topic);
                 this.client.write(command);
             }
+            return true;
         }
 
         connect() {

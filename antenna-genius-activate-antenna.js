@@ -47,15 +47,21 @@ module.exports = (RED) => {
 
             node.on("input", (msg, send, done) => {
                 if (msg.topic) {
-                    if (this.server.info.name) {
+                    if (this.server.activate(msg.topic)) {
+                        if (this.server.info.name) {
+                            this.status({
+                                fill: "green",
+                                shape: "dot",
+                                text: this.server.info.name,
+                            });
+                        }
+                    } else {
                         this.status({
-                            fill: "green",
-                            shape: "dot",
-                            text: this.server.info.name,
+                            fill: "red",
+                            shape: "ring",
+                            text: "invalid topic",
                         });
                     }
-
-                    this.server.activate(msg.topic);
                 } else {
                     this.status({
                         fill: "red",

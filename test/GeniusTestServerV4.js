@@ -35,7 +35,7 @@ const antennas = [
 ];
 
 // silentSub mimics firmware 4.19: "sub port all" pushes status but sends no R reply.
-const start = ({ silentSub = false, subError = false, closeOnSub = false } = {}) => {
+const start = ({ silentSub = false, subError = false, closeOnSub = false, host = "localhost" } = {}) => {
     received = [];
     connections = [];
     server = net.createServer();
@@ -106,7 +106,7 @@ const start = ({ silentSub = false, subError = false, closeOnSub = false } = {})
     });
 
     return new Promise((resolve) => {
-        server.listen(0, "localhost", () => {
+        server.listen(0, host, () => {
             return resolve(server.address().port);
         });
     });

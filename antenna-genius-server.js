@@ -1,4 +1,5 @@
 const Net = require("net");
+const Dgram = require("dgram");
 const { PromiseSocket } = require("./PromiseSocket");
 const EventEmitter = require("events");
 const Utils = require("./GeniusUtils");
@@ -17,6 +18,8 @@ module.exports = (RED) => {
             this.activeColor = n.activeColor;
             this.selectedColor = n.selectedColor;
             this.autoConnect = n.autoConnect || false;
+            this.autoDiscover = n.autoDiscover || false;
+            this._discovery = null;
 
             this.status = {};
             this.info = {};
@@ -112,6 +115,7 @@ module.exports = (RED) => {
                 clearTimeout(this.timer);
                 this.autoConnect = false;
                 this.connected = false;
+                this._stopDiscovery();
                 if (this._v4DataHandler) {
                     this.client.removeListener("data", this._v4DataHandler);
                     this._v4DataHandler = null;
@@ -341,9 +345,60 @@ module.exports = (RED) => {
         }
 
         connect() {
-            if (this.autoConnect && !this.connected & !this.client.connecting) {
-                this.client.connect(this.port, this.host);
+            if (this.autoConnect && !this.connected && !this.client.connecting && !this._discovery) {
+                if (this.autoDiscover) {
+                    this._startDiscovery();
+                } else {
+                    this.client.connect(this.port, this.host);
+                }
             }
+        }
+
+        _startDiscovery() {
+            const socket = Dgram.createSocket({ type: "udp4", reuseAddr: true });
+            const discovery = { socket, bound: false, stopped: false };
+            this._discovery = discovery;
+
+            socket.on("listening", () => {
+                discovery.bound = true;
+                if (discovery.stopped) socket.close();
+            });
+            socket.on("message", (message) => {
+                if (discovery.stopped) return;
+                const fields = message.toString("utf8").replace(/\0+$/, "").trim().split(/\s+/);
+                if (fields.shift() !== "AG") return;
+                const properties = {};
+                for (const field of fields) {
+                    const separator = field.indexOf("=");
+                    if (separator > 0) properties[field.slice(0, separator)] = field.slice(separator + 1);
+                }
+                const port = Number(properties.port);
+                if (Net.isIPv4(properties.ip) !== true ||
+                    !/^\d+$/.test(properties.port || "") ||
+                    !Number.isInteger(port) || port < 1 || port > 65535) return;
+
+                this._stopDiscovery();
+                this.log(`Discovered Antenna Genius at ${properties.ip}:${port}.`);
+                this.client.connect(port, properties.ip);
+            });
+            socket.on("error", (err) => {
+                if (discovery.stopped) return;
+                this._stopDiscovery();
+                this.warn("Antenna Genius discovery failed: " + err.message);
+                if (this.autoConnect && this.updatesEventEmitter.listenerCount("closed") > 0) {
+                    this.timer = setTimeout(() => this.connect(), 5000);
+                }
+            });
+            this.log("Listening for Antenna Genius discovery broadcasts on UDP port 9007.");
+            socket.bind(9007);
+        }
+
+        _stopDiscovery() {
+            const discovery = this._discovery;
+            if (!discovery) return;
+            this._discovery = null;
+            discovery.stopped = true;
+            if (discovery.bound) discovery.socket.close();
         }
 
         forceUpdate() {

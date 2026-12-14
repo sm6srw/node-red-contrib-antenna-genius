@@ -3,31 +3,52 @@
         category: "config",
         color: "#FFF0F0",
         defaults: {
-            host: { value: "localhost", required: true },
+            host: {
+                value: "localhost",
+                validate: function (value) {
+                    const checkbox = $("#node-config-input-autoDiscover");
+                    return (checkbox.length ? checkbox.is(":checked") : this.autoDiscover) || !!value;
+                },
+            },
             port: {
                 value: 9007,
-                required: true,
-                validate: RED.validators.number(),
+                validate: function (value) {
+                    const checkbox = $("#node-config-input-autoDiscover");
+                    return (checkbox.length ? checkbox.is(":checked") : this.autoDiscover) ||
+                        (value !== "" && RED.validators.number()(value));
+                },
             },
             disabledColor: { value: "Black", required: true },
             activeColor: { value: "Green", required: true },
             selectedColor: { value: "Blue", required: true },
             autoConnect: { value: true },
+            autoDiscover: { value: false },
         },
         label: function () {
+            if (this.autoDiscover) return "antenna genius (automatic address)";
             return "antenna genius at " + this.host + ":" + this.port;
+        },
+        oneditprepare: function () {
+            $("#node-config-input-autoDiscover").on("change", function () {
+                $(".antenna-genius-manual-address").toggle(!this.checked);
+                $("#node-config-input-host, #node-config-input-port").trigger("change");
+            }).trigger("change");
         },
     });
 </script>
 
 <script type="text/html" data-template-name="antenna-genius-server">
     <div class="form-row">
+        <label for="node-config-input-autoDiscover"><i class="fa fa-search"></i> Automatic address</label>
+        <input type="checkbox" id="node-config-input-autoDiscover" style="width: auto" />
+    </div>
+    <div class="form-row antenna-genius-manual-address">
         <label for="node-config-input-host"
             ><i class="fa fa-bookmark"></i> Host</label
         >
         <input type="text" id="node-config-input-host" />
     </div>
-    <div class="form-row">
+    <div class="form-row antenna-genius-manual-address">
         <label for="node-config-input-port"
             ><i class="fa fa-bookmark"></i> Port</label
         >
@@ -57,6 +78,8 @@
 Antenna Genius shared connection configuration.
 
 ### Configuration
+
+: Automatic address (boolean) : Discover the first Antenna Genius broadcasting the V4 discovery format on the local network instead of using Host and Port. Discovery listens on UDP port 9007 and runs again after a disconnect, possibly selecting a different device.
 
 : Host (string) : Antenna Genius host name or IP address.
 

@@ -91,6 +91,8 @@ Antenna Genius shared connection configuration.
 
 ### Configuration
 
+`Automatic address (boolean)`: Listen for Antenna Genius discovery broadcasts on UDP port 9007 and connect to the first device found, using its advertised IP address and TCP port. Discovery runs again after a disconnect and may select a different device. Broadcasts must reach the Node-RED host on the local network; use a manual address if discovery is unavailable or a specific device is required. Discovery uses the documented V4 broadcast format.
+
 `Host (string)`: Antenna Genius host name or IP address.
 
 `Port (integer)`: Antenna Genius port number.
